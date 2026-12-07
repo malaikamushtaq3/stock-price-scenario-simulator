@@ -1,13 +1,11 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { companies } from './public/companies.js';
-import { createMarket } from './market.js';
+import marketHandler from './api/market.js';
 
-const market = createMarket();
 const files = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
-  ...Object.fromEntries(['app', 'charts', 'companies', 'model', 'worker'].map(name =>
+  ...Object.fromEntries(['app', 'charts', 'companies', 'demo', 'model', 'worker'].map(name =>
     [`/${name}.js`, [`${name}.js`, 'text/javascript']])),
 };
 const server = http.createServer(async (req, res) => {
@@ -15,18 +13,10 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (req.method !== 'GET') {
+    if (url.pathname === '/api/market') {
+      await marketHandler(req, res);
+    } else if (req.method !== 'GET') {
       res.writeHead(405, { Allow: 'GET' }).end();
-    } else if (url.pathname === '/api/market') {
-      const symbol = url.searchParams.get('symbol') || 'OGDC';
-      const mode = url.searchParams.get('mode') || 'feed';
-      if (!Object.hasOwn(companies, symbol) || !['feed', 'demo'].includes(mode)) {
-        res.writeHead(400).end('Invalid symbol or mode');
-        return;
-      }
-      const data = await market(mode, symbol);
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(data));
     } else if (Object.hasOwn(files, url.pathname)) {
       const [file, contentType] = files[url.pathname];
       const body = await readFile(new URL(`./public/${file}`, import.meta.url));

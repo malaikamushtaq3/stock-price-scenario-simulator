@@ -1,4 +1,5 @@
 import { companies } from './companies.js';
+import { parseDemo } from './demo.js';
 import { calibrate } from './model.js';
 import { historyChart, scenarioCharts } from './charts.js';
 
@@ -16,6 +17,26 @@ let market, marketRequest, poll, activeWorker, workerReject, saved, anchor, cali
 let started = performance.now(), elapsed = null;
 let contextId = 0, backtestId = 0, runningBacktest = null;
 for (const [symbol, name] of Object.entries(companies)) addOption($('company'), symbol, `${symbol} · ${name}`);
+
+const staticDemo = document.documentElement.dataset.market === 'demo';
+let readDemo;
+async function marketData(symbol, mode, signal) {
+  if (staticDemo) {
+    readDemo ??= fetch(new URL('./data/demo.csv', import.meta.url)).then(async response => {
+      if (!response.ok) throw new Error('Demo CSV could not be loaded.');
+      return parseDemo(await response.text());
+    }).catch(error => {
+      readDemo = undefined;
+      throw error;
+    });
+    return (await readDemo)(symbol);
+  }
+  const endpoint = new URL('./api/market', import.meta.url);
+  endpoint.search = new URLSearchParams({ symbol, mode });
+  const response = await fetch(endpoint, { signal });
+  if (!response.ok) throw new Error('Market data could not be loaded.');
+  return response.json();
+}
 
 function watchlist() {
   $('quotes').replaceChildren(...market.quotes.map(quote => {
@@ -116,9 +137,7 @@ async function loadMarket(reset = false) {
   const mode = $('mode').value;
   set('selected-name', `${symbol} · ${companies[symbol]}`);
   try {
-    const response = await fetch(`/api/market?symbol=${symbol}&mode=${mode}`, { signal: request.signal });
-    if (!response.ok) throw new Error('Market data could not be loaded.');
-    const data = await response.json();
+    const data = await marketData(symbol, mode, request.signal);
     if (request.signal.aborted) return;
     const first = !market;
     market = data;
@@ -152,7 +171,7 @@ async function loadMarket(reset = false) {
 
 function compute(data, scenario = false) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('/worker.js', { type: 'module' });
+    const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     if (scenario) {
       activeWorker = worker;
       workerReject = reject;

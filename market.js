@@ -1,24 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { companies } from './public/companies.js';
+import { parseDemo } from './public/demo.js';
 import { createCapitalStake, karachiDay, positiveSetting } from './capital-stake.js';
 
 const symbols = Object.keys(companies);
 const quoteKinds = { live: 'Live', delayed: 'Delayed' };
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-const demo = await readFile(new URL('./data/demo.csv', import.meta.url), 'utf8');
-const demoStocks = Object.fromEntries(symbols.map(symbol => [symbol, { history: [] }]));
-for (const line of demo.trim().split(/\r?\n/).slice(1)) {
-  const [symbol, date, close, volume] = line.split(',');
-  demoStocks[symbol].history.push({ date, close: Number(close), volume: Number(volume) });
-}
-for (const stock of Object.values(demoStocks)) {
-  const last = stock.history.at(-1);
-  stock.adjustment = 'Synthetic series with no corporate actions';
-  stock.quote = {
-    price: last.close, volume: last.volume, timestamp: `${last.date}T15:30:00+05:00`,
-    changePct: 100 * (last.close / stock.history.at(-2).close - 1), status: 'Last Close',
-  };
-}
+const demo = parseDemo(await readFile(new URL('./data/demo.csv', import.meta.url), 'utf8'));
 
 export function createMarket(env = process.env, request = fetch) {
   const configured = Boolean(env.PSX_API_KEY?.trim());
@@ -46,13 +34,7 @@ export function createMarket(env = process.env, request = fetch) {
   }
 
   return async function market(mode, selected) {
-    if (mode === 'demo' || !configured) {
-      return {
-        mode: 'demo', configured, source: 'Bundled synthetic demo CSV', refreshMs,
-        quotes: symbols.map(symbol => ({ symbol, ...demoStocks[symbol].quote })),
-        history: demoStocks[selected].history, adjustment: demoStocks[selected].adjustment,
-      };
-    }
+    if (mode === 'demo' || !configured) return demo(selected, configured);
 
     const feed = await provider(selected);
     const quotes = symbols.map(symbol => ({ symbol, ...normalizeQuote(feed.quotes[symbol], feed.quoteError) }));

@@ -14,6 +14,24 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000), choose a company, and select **Run simulation**. In **GBM variables**, set either drift or volatility to **Manual** to enter an annual percentage. Each variable can also follow its own historical estimate. For example, enter 8 for 8% drift and 25 for 25% volatility. The results show the values used, and the CSV records both values and their sources. OGDC starts selected, with a 30-trading-day horizon and 5,000 paths. Run `npm test` to check the simulation and market adapter. A Node-compatible host can run the same start command and set `PORT`.
 
+## Deploy on GitHub Pages
+
+GitHub Pages runs the entire simulation in the browser using the bundled Historical Demo CSV. The watchlist, variable drift and volatility, options scenarios, backtest, and downloads all work on this static build.
+
+1. In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source.
+2. Open **Actions → Deploy Historical Demo to GitHub Pages → Run workflow**. Select **main** and run it.
+3. Open the URL shown by the deployment. Run the workflow again when you want to publish another update.
+
+For a manual static build, run `npm run build:pages` and serve the contents of `dist/` through an HTTP server. The built site supports a repository subpath and uses its bundled CSV.
+
+## Deploy on Vercel
+
+1. In Vercel, select **Add New → Project** and import this GitHub repository. Keep the project root at the repository root.
+2. Use the **Other** framework preset and the settings from `vercel.json`. Vercel runs `npm run build`, serves `dist/`, and deploys the `/api/market` Node function.
+3. Click **Deploy**. Without credentials the deployment serves Historical Demo. To enable quotes, add `PSX_API_KEY` and any applicable settings from `.env.example` as Vercel server-side environment variables, then redeploy.
+
+Each Vercel function instance keeps its own cache and rate limiter. Before using a licensed feed on a public deployment, coordinate the aggregate request quota with your provider, or use a single Node process with a shared quota for that token.
+
 ## Market data
 
 **Historical Demo** works without credentials. The [bundled dataset](data/demo.csv) contains synthetic weekday closes and volumes from December 2021 through November 2026 for all ten symbols. These represent teaching examples, including on dates that would be PSX holidays. The watchlist derives daily change from consecutive closes and displays a synthetic Karachi close time. [Sample format](data/sample.csv) uses `symbol,date,close,volume`, with ISO calendar dates, positive PKR closes, and whole-share volume. [Regenerate the synthetic CSV](data/generate-demo.py) with Python 3 if needed.
