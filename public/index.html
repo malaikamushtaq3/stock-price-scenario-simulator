@@ -27,12 +27,20 @@
           <label>Calibration window<select id="window"><option value="252">1 trading year</option><option value="63">3 trading months</option><option value="126">6 trading months</option><option value="756">3 trading years</option><option value="9999">Up to 5 calendar years</option></select></label>
           <p id="range" class="caption"></p>
           <label>Historical starting close<select id="closeDate" disabled></select></label>
-          <div class="pairs">
-            <label>Annual drift (%)<input id="mu" type="number" step="any" required min="-1000" max="1000"></label>
-            <label>Annual volatility (%)<input id="sigma" type="number" step="any" min="0" max="500" required></label>
-          </div>
-          <p class="caption">Drift is the model's growth rate. Volatility controls how widely paths spread.</p>
-          <button id="reset" class="text-button" type="button">Reset to historical estimates</button>
+          <fieldset class="model-inputs">
+            <legend>GBM variables</legend>
+            <div class="pairs">
+              <div>
+                <label>Drift source<select id="mu-source"><option value="historical">Historical estimate</option><option value="manual">Manual</option></select></label>
+                <label>Annual drift (%)<input id="mu" type="number" step="any" required readonly></label>
+              </div>
+              <div>
+                <label>Volatility source<select id="sigma-source"><option value="historical">Historical estimate</option><option value="manual">Manual</option></select></label>
+                <label>Annual volatility (%)<input id="sigma" type="number" step="any" min="0" required readonly></label>
+              </div>
+            </div>
+            <p class="caption">Drift sets the model’s growth rate. Volatility controls the spread of prices. Select Manual for either variable to enter your own value.</p>
+          </fieldset>
           <div class="pairs">
             <label>Trading days<input id="days" type="number" min="1" max="252" value="30" required></label>
             <label>Number of paths<input id="paths" type="number" min="1" max="20000" value="5000" required></label>

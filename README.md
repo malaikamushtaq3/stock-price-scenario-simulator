@@ -12,7 +12,7 @@ Requires Node.js 22 or newer and a modern browser. There are no runtime packages
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000), choose a company, and select **Run simulation**. OGDC starts selected, with a 30-trading-day horizon and 5,000 paths. Run `npm test` to check the simulation and market adapter. A Node-compatible host can run the same start command and set `PORT`.
+Open [http://localhost:3000](http://localhost:3000), choose a company, and select **Run simulation**. In **GBM variables**, set either drift or volatility to **Manual** to enter an annual percentage. Each variable can also follow its own historical estimate. For example, enter 8 for 8% drift and 25 for 25% volatility. The results show the values used, and the CSV records both values and their sources. OGDC starts selected, with a 30-trading-day horizon and 5,000 paths. Run `npm test` to check the simulation and market adapter. A Node-compatible host can run the same start command and set `PORT`.
 
 ## Market data
 

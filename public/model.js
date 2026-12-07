@@ -34,6 +34,9 @@ export function simulate({ start, mu, sigma, days, paths, target, seed, option }
   for (let day = 1; day <= days; day++) {
     for (let path = 0; path < paths; path++) {
       values[path] *= Math.exp(logDrift + shock * normal());
+      if (values[path] <= 0 || !Number.isFinite(values[path])) {
+        throw new Error('These inputs exceed the numeric price range. Try smaller drift or volatility values.');
+      }
     }
     samples.forEach((sample, i) => sample.push(values[i]));
     const sorted = values.slice().sort();

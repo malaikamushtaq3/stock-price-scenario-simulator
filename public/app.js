@@ -15,7 +15,6 @@ const addOption = (select, val, label) => select.add(new Option(label, val));
 let market, marketRequest, poll, activeWorker, workerReject, saved, anchor, calibration = [];
 let started = performance.now(), elapsed = null;
 let contextId = 0, backtestId = 0, runningBacktest = null;
-let manualMu = false, manualSigma = false;
 for (const [symbol, name] of Object.entries(companies)) addOption($('company'), symbol, `${symbol} · ${name}`);
 
 function watchlist() {
@@ -48,15 +47,16 @@ function watchlist() {
   }));
 }
 
-function setEstimates(force = true) {
-  if (calibration.length < 3) return;
-  const { mu, sigma } = calibrate(calibration);
-  if (force) manualMu = manualSigma = false;
-  if (!manualMu) $('mu').value = String(mu * 100);
-  if (!manualSigma) $('sigma').value = String(sigma * 100);
+function setEstimates() {
+  const estimates = calibration.length >= 3 ? calibrate(calibration) : null;
+  for (const variable of ['mu', 'sigma']) {
+    const input = $(variable);
+    input.readOnly = $(variable + '-source').value === 'historical';
+    if (input.readOnly) input.value = estimates ? String(estimates[variable] * 100) : '';
+  }
 }
 
-function updateInputs({ reset = false, changingAnchor = false } = {}) {
+function updateInputs({ changingAnchor = false } = {}) {
   const selected = $('closeDate').value;
   const quote = market.quotes.find(item => item.symbol === $('company').value);
   const close = market.history.find(row => row.date === selected);
@@ -70,13 +70,12 @@ function updateInputs({ reset = false, changingAnchor = false } = {}) {
   calibration = eligible.slice(-Number($('window').value));
   const available = calibration.length >= 3 && Boolean(anchor.price);
   $('run').disabled = !available || Boolean(activeWorker);
-  $('reset').disabled = !available;
   $('backtest').disabled = eligible.length < 4 || runningBacktest === backtestId;
   set('anchor', anchor.price ? `Starting price ${money(anchor.price)} · ${anchor.status}${anchor.date ? ' · ' + anchor.date : ''}` : 'Starting price unavailable');
   set('range', calibration.length ? `${calibration[0].date} to ${calibration.at(-1).date} · ${calibration.length} closes` : 'Calibration history unavailable.');
   set('history-caption', market.adjustment || 'Adjustment basis unavailable.');
   historyChart(calibration);
-  setEstimates(reset);
+  setEstimates();
   if (anchor.price && changingAnchor) $('target').value = (anchor.price * 1.05).toFixed(2);
 }
 
@@ -138,7 +137,7 @@ async function loadMarket(reset = false) {
     [...market.history].reverse().forEach(row => addOption($('closeDate'), row.date, row.date));
     $('closeDate').value = market.history.some(row => row.date === previous) && !first ? previous : '';
     $('closeDate').disabled = !market.history.length;
-    updateInputs({ reset: first, changingAnchor: first });
+    updateInputs({ changingAnchor: first });
     if (first) set('message', calibration.length < 3 ? 'Try Historical Demo for an available series.' : '');
   } catch (error) {
     if (request.signal.aborted) return;
@@ -181,12 +180,15 @@ for (const id of ['window', 'closeDate']) {
     if (!market) return;
     backtestId++;
     set('coverage', 'Coverage target 90%');
-    updateInputs({ reset: true, changingAnchor: id === 'closeDate' });
+    updateInputs({ changingAnchor: id === 'closeDate' });
   };
 }
-$('reset').onclick = () => setEstimates();
-$('mu').oninput = () => { manualMu = true; };
-$('sigma').oninput = () => { manualSigma = true; };
+for (const variable of ['mu', 'sigma']) {
+  $(variable + '-source').onchange = () => {
+    setEstimates();
+    if (!$(variable).readOnly) $(variable).focus();
+  };
+}
 $('days').oninput = () => {
   backtestId++;
   if (market) $('backtest').disabled = market.history.length < 4;
@@ -208,6 +210,10 @@ $('inputs').onsubmit = async event => {
     days: value('days'), paths: value('paths'), target: value('target'), seed: value('seed'),
   };
   if (!Number.isFinite(inputs.seed)) delete inputs.seed;
+  if (!Number.isFinite(inputs.mu) || !Number.isFinite(inputs.sigma)) {
+    set('message', 'Enter a valid annual drift and volatility.');
+    return;
+  }
   if ($('optionType').value) {
     inputs.option = { type: $('optionType').value, strike: value('strike'), premium: value('premium') };
   }
@@ -218,6 +224,7 @@ $('inputs').onsubmit = async event => {
     starting_observation: anchor.timestamp, starting_status: anchor.status,
     calibration_start: calibration[0].date, calibration_end: calibration.at(-1).date,
     calibration_closes: calibration.length, adjustment: market.adjustment,
+    drift_source: $('mu-source').value, volatility_source: $('sigma-source').value,
   };
   $('run').disabled = true;
   $('export').disabled = true;
@@ -231,7 +238,7 @@ $('inputs').onsubmit = async event => {
     set('median', money(result.terminal[50]));
     set('below', pct(result.below));
     set('above', pct(result.above));
-    set('scenario-summary', `${snapshot.symbol} · ${number.format(inputs.paths)} paths over ${inputs.days} trading days · from ${money(inputs.start)} · target ${money(inputs.target)}`);
+    set('scenario-summary', `${snapshot.symbol} · ${number.format(inputs.paths)} paths over ${inputs.days} trading days · from ${money(inputs.start)} · target ${money(inputs.target)} · drift ${pct(inputs.mu)} · volatility ${pct(inputs.sigma)}`);
     scenarioCharts(result);
     $('option-result').hidden = !result.options;
     if (result.options) {
