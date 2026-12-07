@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PSX Stock Price Scenario Simulator</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="shell heading">
+      <div><p class="tagline">Define Your Risk™.</p><h1>PSX Stock Price<br>Scenario Simulator</h1></div>
+      <div class="feed">
+        <label for="mode">Market data mode</label>
+        <select id="mode"><option value="feed">Authorized feed</option><option value="demo">Historical Demo</option></select>
+        <p id="source" role="status">Loading market data…</p>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="dashboard">
+      <aside class="card settings">
+        <h2>Scenario inputs</h2>
+        <form id="inputs">
+          <label>Company<select id="company"></select></label>
+          <label>Calibration window<select id="window"><option value="252">1 trading year</option><option value="63">3 trading months</option><option value="126">6 trading months</option><option value="756">3 trading years</option><option value="9999">Up to 5 calendar years</option></select></label>
+          <p id="range" class="caption"></p>
+          <label>Historical starting close<select id="closeDate" disabled></select></label>
+          <div class="pairs">
+            <label>Annual drift (%)<input id="mu" type="number" step="any" required min="-1000" max="1000"></label>
+            <label>Annual volatility (%)<input id="sigma" type="number" step="any" min="0" max="500" required></label>
+          </div>
+          <p class="caption">Drift is the model's growth rate. Volatility controls how widely paths spread.</p>
+          <button id="reset" class="text-button" type="button">Reset to historical estimates</button>
+          <div class="pairs">
+            <label>Trading days<input id="days" type="number" min="1" max="252" value="30" required></label>
+            <label>Number of paths<input id="paths" type="number" min="1" max="20000" value="5000" required></label>
+            <label>Target (PKR)<input id="target" type="number" min="0.01" step="any" required></label>
+            <label>Random seed<input id="seed" type="number" min="0" max="4294967295" placeholder="Optional"></label>
+          </div>
+          <details>
+            <summary>Options Scenario</summary>
+            <p class="caption">Hypothetical long position per share, held to expiry at the selected horizon.</p>
+            <label>Position<select id="optionType"><option value="">Off</option><option value="call">Call</option><option value="put">Put</option></select></label>
+            <div class="pairs">
+              <label>Strike (PKR)<input id="strike" type="number" min="0.01" step="any" disabled></label>
+              <label>Premium (PKR)<input id="premium" type="number" min="0" step="any" disabled></label>
+            </div>
+          </details>
+          <button class="primary" id="run" type="submit" disabled>Run simulation</button>
+        </form>
+        <p id="message" role="status" class="caption"></p>
+      </aside>
+      <div class="stack">
+        <section class="card">
+          <div class="section-heading"><div><h2 id="selected-name">OGDC</h2><p id="anchor" class="caption"></p></div><button id="export" disabled>Export CSV</button></div>
+          <dl class="metrics">
+            <div><dt>Median at horizon</dt><dd id="median">—</dd></div>
+            <div><dt>Ends below start</dt><dd id="below">—</dd></div>
+            <div><dt>Ends above target</dt><dd id="above">—</dd></div>
+          </dl>
+          <h3>Simulated stock paths</h3>
+          <p class="caption" id="scenario-summary">Run a scenario to see the range of hypothetical future prices.</p>
+          <canvas id="simulation" aria-label="Simulation chart with median, percentile band, and sampled paths" role="img"></canvas>
+          <output id="simulation-tip" class="chart-tip"></output>
+        </section>
+        <section class="card" id="option-result" hidden><h2>Hypothetical option at expiry</h2><dl class="metrics">
+          <div><dt>Average payoff per share</dt><dd id="payoff"></dd></div>
+          <div><dt>Average profit per share</dt><dd id="profit"></dd></div>
+          <div><dt>Probability of profit</dt><dd id="pop"></dd></div>
+        </dl></section>
+        <div class="chart-grid">
+          <section class="card"><h2>Historical closes</h2><p class="caption" id="history-caption"></p><canvas id="history" aria-label="Historical closing prices in PKR" role="img"></canvas><output class="chart-tip" id="history-tip"></output></section>
+          <section class="card"><h2>Prices at the horizon</h2><p class="caption">Number of paths by terminal price in PKR.</p><canvas id="histogram" aria-label="Terminal-price histogram" role="img"></canvas><output class="chart-tip" id="histogram-tip"></output></section>
+        </div>
+      </div>
+    </div>
+    <section class="card watchlist">
+      <h2>PSX watchlist</h2>
+      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Price (PKR)</th><th>Daily change</th><th>Volume</th><th>Quote time (Karachi)</th><th>Status</th></tr></thead><tbody id="quotes"></tbody></table></div>
+    </section>
+    <div class="chart-grid evaluation">
+      <section class="card"><h2>Rolling historical backtest</h2>
+        <p class="caption">Each test estimates drift and volatility from closes before its start date. The selected window sets the maximum lookback, with at least three trading months when available. Test periods use the current horizon and do not overlap.</p>
+        <button id="backtest" disabled>Run backtest</button><p id="coverage" role="status">Coverage target 90%</p>
+      </section>
+      <section class="card"><h2>Scenario preparation time</h2>
+        <p class="caption">The timer starts at company selection and stops when that company's first scenario completes. It includes time spent adjusting inputs.</p>
+        <label>Manual baseline (seconds)<input id="baseline" type="number" min="0" step="any" placeholder="Optional"></label>
+        <p id="timing" aria-live="polite">Run a simulation to measure elapsed time.</p>
+      </section>
+    </div>
+    <section class="card about">
+      <h2>About the Model</h2>
+      <p>Brownian motion models a stream of independent random shocks. Over a trading-day step, the shock has mean zero and standard deviation √(1/252). Geometric Brownian motion applies those shocks to percentage changes so that a positive stock price stays positive.</p>
+      <p>Itô’s lemma applied to log price gives the drift μ − σ²/2. Each simulated day multiplies the previous price by exp((μ − σ²/2)Δt + σ√Δt Z), with Δt = 1/252 and Z drawn from a standard normal distribution.</p>
+      <p>The model keeps annual drift μ and volatility σ constant. It estimates σ from the sample standard deviation of daily log returns times √252, and estimates μ as 252 times their mean plus σ²/2. Historical calibration can be sensitive to short windows and corporate actions.</p>
+      <p>All projections are hypothetical scenarios. Percentile bands describe simulated prices at each day. The model omits price jumps, changing volatility, fees, financing, and dividends as separate cash flows. Option profit subtracts the premium from intrinsic value at expiry.</p>
+    </section>
+  </main>
+</body>
+</html>
