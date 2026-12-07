@@ -22,7 +22,7 @@ GitHub Pages runs the entire simulation in the browser using the bundled Histori
 2. Open **Actions → Deploy Historical Demo to GitHub Pages → Run workflow**. Select **main** and run it.
 3. Open the URL shown by the deployment. Run the workflow again when you want to publish another update.
 
-For a manual static build, run `npm run build:pages` and serve the contents of `dist/` through an HTTP server. The built site supports a repository subpath and uses its bundled CSV.
+If Pages already uses **Deploy from a branch → main → /(root)**, the root entry page opens the CSV-based simulator directly. For a manual static build, run `npm run build:pages` and serve the contents of `dist/` through an HTTP server. The built site supports a repository subpath and uses its bundled CSV.
 
 ## Deploy on Vercel
 

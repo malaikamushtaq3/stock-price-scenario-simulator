@@ -18,11 +18,13 @@ let started = performance.now(), elapsed = null;
 let contextId = 0, backtestId = 0, runningBacktest = null;
 for (const [symbol, name] of Object.entries(companies)) addOption($('company'), symbol, `${symbol} · ${name}`);
 
-const staticDemo = document.documentElement.dataset.market === 'demo';
+const builtDemo = document.documentElement.dataset.market === 'demo';
+const branchDemo = new URLSearchParams(location.search).get('demo') === '1';
+const demoCsv = new URL(builtDemo ? './data/demo.csv' : '../data/demo.csv', import.meta.url);
 let readDemo;
 async function marketData(symbol, mode, signal) {
-  if (staticDemo) {
-    readDemo ??= fetch(new URL('./data/demo.csv', import.meta.url)).then(async response => {
+  if (builtDemo || branchDemo) {
+    readDemo ??= fetch(demoCsv).then(async response => {
       if (!response.ok) throw new Error('Demo CSV could not be loaded.');
       return parseDemo(await response.text());
     }).catch(error => {
